@@ -4,6 +4,9 @@ Permissionless operational maintenance for deployed BLNT V3 lending pools.
 The keeper does not hold a pool-admin key and does not upgrade or otherwise
 control the immutable V3 contracts.
 
+Keeper behavior is defined by the
+[system specification](docs/SYSTEM_SPEC.md).
+
 ## Maintenance performed
 
 Each pass:
@@ -23,6 +26,7 @@ Each pass:
 - Bash
 - Stellar CLI
 - `jq`
+- `rg`
 - `sed`
 - `shellcheck` for local validation
 
