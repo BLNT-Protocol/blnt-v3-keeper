@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>BLNT_KEEPER_ACCOUNT_CONFIG</key>
+		<string>/ABSOLUTE/PATH/TO/mainnet.conf</string>
+		<key>BLNT_KEEPER_EXPECTED_SOURCE_PUBLIC_KEY</key>
+		<string>G_REPLACE_WITH_EXPECTED_PUBLIC_KEY</string>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+	<key>KeepAlive</key>
+	<true/>
+	<key>Label</key>
+	<string>trade.blnt.v3-mainnet-keeper</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/ABSOLUTE/PATH/TO/blnt-v3-keeper/scripts/v3-pool-keeper.sh</string>
+		<string>run</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/ABSOLUTE/PATH/TO/blnt-v3-keeper/.runtime/launchd.stderr.log</string>
+	<key>StandardOutPath</key>
+	<string>/ABSOLUTE/PATH/TO/blnt-v3-keeper/.runtime/launchd.stdout.log</string>
+	<key>ThrottleInterval</key>
+	<integer>60</integer>
+	<key>WorkingDirectory</key>
+	<string>/ABSOLUTE/PATH/TO/blnt-v3-keeper</string>
+</dict>
+</plist>

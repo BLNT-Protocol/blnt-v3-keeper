@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "network": {
+    "name": "Public Global Stellar Network",
+    "passphrase": "Public Global Stellar Network ; September 2015",
+    "rpc_url": "https://soroban-rpc.creit.tech"
+  },
+  "protocol": {
+    "emitter": "CDSO6FQSBJ3U3AJHBNNLHHKSMKTTDDN3GLGF3KZTMXBFV7SVB43ZJERT",
+    "backstop": "CAHCUKBPTW5DR5RNXOHCTJD5U76A6EEZXYZAQFRQEEQRXQ3CRUZ6Z3MO"
+  },
+  "pools": [
+    {
+      "name": "Fixed",
+      "address": "CACSQWCMKG45TUHCQ3LXHOB7YEEJH4W376ZHQPXH2IZ3TE4NJHFZMCY7",
+      "reward_zone_member": true
+    },
+    {
+      "name": "YieldBlent",
+      "address": "CAUTPSQDAJEUV5XEU3EXFVYRGDJLEJGVTFJCFZCSPTDCREAMZ573VF4D",
+      "reward_zone_member": true
+    }
+  ]
+}
