@@ -25,14 +25,13 @@ Commands:
   run   Run one pass immediately, then repeat every hour by default.
   help  Show this message.
 
-Each pass simulates reconcile_loss(asset) for every reserve in every configured
-pool and submits only positive custody deficits. It also simulates
-update_status() for every pool and submits only status transitions, then
-optionally simulates gulp(asset) for every reserve and submits only positive
-custody surpluses. Reserve gulp maintenance is disabled unless the registry
-explicitly enables gulp_reserve_surplus. If at least one configured pool is
-marked as a reward-zone member, the keeper checkpoints the V3 backstop's BLNT
-distribution and calls gulp_emissions() on those pools.
+Each pass simulates reconcile_loss(asset) for every reserve, update_status()
+for every pool, and optionally gulp(asset) for every reserve. If at least one
+configured pool is marked as a reward-zone member, it also checkpoints the V3
+backstop's BLNT distribution and calls gulp_emissions() on those pools. Last,
+it simulates cancel_swap_backstop() and submits only when cancellation is
+available. Reserve gulp maintenance is disabled unless the registry explicitly
+enables gulp_reserve_surplus.
 
 Identity (choose one):
   BLNT_KEEPER_SOURCE_ACCOUNT  Existing Stellar CLI identity that pays fees
@@ -349,6 +348,57 @@ read_emitter_recipient() {
         return 1
     fi
     printf '%s' "${recipient}"
+}
+
+plan_emitter_queue_guard() {
+    local output
+
+    if output="$(capture_invoke no "${EMITTER_ID}" cancel_swap_backstop)"; then
+        note "Emitter queue maintenance: would cancel the queued swap."
+        return 0
+    fi
+    if is_contract_error "${output}" 1102; then
+        note "Emitter queue maintenance: no queued swap."
+        return 0
+    fi
+    if is_contract_error "${output}" 1105; then
+        note "Emitter queue maintenance: queued swap cannot currently be canceled."
+        return 0
+    fi
+    die "emitter queue-guard simulation failed: ${output}"
+}
+
+run_emitter_queue_guard() {
+    local output
+
+    if ! output="$(capture_invoke no "${EMITTER_ID}" cancel_swap_backstop)"; then
+        if is_contract_error "${output}" 1102; then
+            note "Emitter queue maintenance: no queued swap."
+            return 0
+        fi
+        if is_contract_error "${output}" 1105; then
+            note "Emitter queue maintenance: queued swap cannot currently be canceled."
+            return 0
+        fi
+        note "Emitter queue-guard simulation failed: ${output}"
+        return 1
+    fi
+
+    note "Emitter queue maintenance: queued swap is cancellable; submitting cancellation."
+    if output="$(capture_invoke yes "${EMITTER_ID}" cancel_swap_backstop)"; then
+        note "Emitter queue maintenance: canceled queued swap (${output})."
+        return 0
+    fi
+    if is_contract_error "${output}" 1102; then
+        note "Emitter queue maintenance: another caller removed the queued swap first."
+        return 0
+    fi
+    if is_contract_error "${output}" 1105; then
+        note "Emitter queue maintenance: queued swap became non-cancellable before submission."
+        return 0
+    fi
+    note "Emitter queue-guard submission failed: ${output}"
+    return 1
 }
 
 read_reserve_assets() {
@@ -710,6 +760,8 @@ plan_pass() {
         note "Reserve-surplus gulp maintenance is disabled."
     fi
     plan_emissions
+    note "Planning emitter queue maintenance."
+    plan_emitter_queue_guard
 }
 
 run_pass() {
@@ -726,6 +778,8 @@ run_pass() {
         note "Reserve-surplus gulp maintenance is disabled."
     fi
     run_emissions || failed=1
+    note "Starting emitter queue maintenance."
+    run_emitter_queue_guard || failed=1
     if (( failed != 0 )); then
         note "Keeper pass completed with one or more unexpected failures."
         return 1

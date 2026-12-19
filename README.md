@@ -1,8 +1,8 @@
 # BLNT V3 Keeper
 
-Permissionless operational maintenance for deployed BLNT V3 lending pools.
-The keeper does not hold a pool-admin key and does not upgrade or otherwise
-control the immutable V3 contracts.
+Permissionless operational maintenance for the deployed BLNT V3 emitter and
+explicitly configured lending pools. The keeper does not hold a pool-admin key
+and does not upgrade or otherwise control the immutable V3 contracts.
 
 Keeper behavior is defined by the
 [system specification](docs/SYSTEM_SPEC.md).
@@ -20,6 +20,11 @@ Each pass:
 4. If any configured pool is marked as a reward-zone member, calls
    `backstop.distribute()` once and `pool.gulp_emissions()` for each marked
    pool. Expected timing and no-work errors are skipped.
+5. Simulates emitter `cancel_swap_backstop()` and submits only when the queued
+   swap can be canceled.
+
+The hourly queue check provides repeated opportunities during the 31-day queue
+to cancel a candidate that no longer qualifies.
 
 ## Requirements
 

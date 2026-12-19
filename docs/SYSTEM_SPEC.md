@@ -4,10 +4,10 @@ Status: Normative for this repository.
 
 ## 1. Purpose
 
-The BLNT V3 keeper performs permissionless maintenance for explicitly
-configured, deployed BLNT V3 lending pools. It pays transaction fees but has no
-pool-admin authority, no contract-upgrade authority, and no entitlement to
-user or protocol funds.
+The BLNT V3 keeper performs permissionless maintenance for the deployed BLNT
+V3 emitter and explicitly configured lending pools. It pays transaction fees
+but has no pool-admin authority, no contract-upgrade authority, and no
+entitlement to user or protocol funds.
 
 This specification defines the keeper's configuration, execution order,
 submission conditions, failure handling, and safety boundaries. It describes
@@ -31,7 +31,8 @@ The keeper MUST remain compatible with the deployed V3 entry points it calls:
 - pool `update_status()`;
 - pool `gulp(asset)`;
 - pool `gulp_emissions()`;
-- emitter `get_backstop()`; and
+- emitter `get_backstop()`;
+- emitter `cancel_swap_backstop()`; and
 - backstop `distribute()`.
 
 A contract change is outside this repository. A future contract version with
@@ -201,6 +202,7 @@ Every pass executes these stages in order:
 2. Pool-status maintenance.
 3. Optional reserve custody-surplus gulp.
 4. Protocol and pool emissions maintenance.
+5. Emitter queue maintenance.
 
 The order is operational, not a claim that later stages depend on every prior
 stage succeeding. In `once` and `run`, independent stages SHOULD continue after
@@ -290,7 +292,37 @@ failure.
 The registry's `reward_zone_member` marker is trusted operator configuration;
 it is not automatic reward-zone discovery.
 
-## 11. Simulation, submission, and races
+## 11. Emitter queue maintenance
+
+Every pass MUST simulate emitter `cancel_swap_backstop()` after the other
+maintenance stages and submit it only when the simulation succeeds. The
+deployed emitter is the sole authority for whether its queue can be canceled;
+the keeper MUST NOT apply an independent candidate allowlist or off-chain
+balance policy.
+
+- Contract error `1102` means no replacement is queued and MUST be treated as
+  a nonfatal no-work result.
+- Contract error `1105` means the queued candidate remains strictly qualified,
+  correctly attested, and unexpired and MUST be treated as a nonfatal no-work
+  result.
+- A successful simulation means the queued candidate has lost its strict
+  balance qualification, has lost its migration-token attestation, or the
+  execution window has expired.
+
+For a successful simulation, `plan` MUST report that cancellation is ready but
+MUST NOT submit it. `once` and `run` MUST immediately submit
+`cancel_swap_backstop()`. Contract error `1102` on submission is an acceptable
+race in which another caller removed the queue first. Contract error `1105` on
+submission is an acceptable race in which the candidate requalified before
+submission. Any other simulation or submission failure is unexpected.
+
+The hourly check is an operational mitigation for the immutable emitter's
+snapshot-based candidate qualification. It provides repeated opportunities to
+cancel a candidate that does not maintain qualification during the 31-day
+queue and seven-day execution window, but it does not prove continuous token
+ownership and cannot eliminate a transaction-ordering race with finalization.
+
+## 12. Simulation, submission, and races
 
 The keeper MUST NOT intentionally submit a state-changing maintenance call
 unless its immediately preceding simulation indicates useful work or a ready
@@ -304,7 +336,7 @@ Command output is untrusted input. Numeric and status results MUST be parsed
 strictly from the final nonempty output line. Malformed output MUST fail closed
 and MUST NOT trigger submission.
 
-## 12. RPC retry policy
+## 13. RPC retry policy
 
 Each Stellar CLI invocation MAY be attempted at most five times. Attempts
 after the first wait two seconds.
@@ -322,7 +354,7 @@ failures:
 Contract errors and other deterministic failures MUST NOT be blindly retried
 inside the same call.
 
-## 13. Logging and secret handling
+## 14. Logging and secret handling
 
 Operational logs MUST use UTC timestamps. Logs MAY contain contract IDs,
 transaction hashes, result amounts, and public account IDs. They MUST NOT
@@ -336,32 +368,34 @@ The repository MUST NOT track:
 - temporary CLI configuration directories; or
 - transient operator state.
 
-## 14. Safety invariants
+## 15. Safety invariants
 
 Every implementation and change MUST preserve these invariants:
 
 1. The keeper has no required pool-admin authority.
 2. Pools and protocol contracts are selected only by explicit registry data.
 3. Every submitted keeper operation has a successful preceding simulation.
-4. Zero custody deficits are never submitted.
-5. Status updates are never submitted when simulation returns no transition.
-6. Reserve gulp is disabled by default and zero surpluses are never submitted.
-7. Emissions maintenance fails closed if the emitter targets an unexpected
+4. Emitter queue cancellation is submitted only when the deployed emitter's
+   simulation succeeds.
+5. Zero custody deficits are never submitted.
+6. Status updates are never submitted when simulation returns no transition.
+7. Reserve gulp is disabled by default and zero surpluses are never submitted.
+8. Emissions maintenance fails closed if the emitter targets an unexpected
    backstop.
-8. Only configured reward-zone pools receive `gulp_emissions()` calls.
-9. Invalid contract IDs, malformed results, and identity mismatches fail
+9. Only configured reward-zone pools receive `gulp_emissions()` calls.
+10. Invalid contract IDs, malformed results, and identity mismatches fail
    closed.
-10. Continuous passes do not overlap.
-11. Secrets are not logged or committed.
+11. Continuous passes do not overlap.
+12. Secrets are not logged or committed.
 
-## 15. Out of scope
+## 16. Out of scope
 
 The keeper does not:
 
 - publish or refresh oracle prices;
 - create, fill, or delete auctions;
 - discover pools or reward-zone membership;
-- invoke emitter swaps or migration drops;
+- queue or execute emitter replacements, or invoke migration drops;
 - submit user or backstop claims;
 - change pool or reserve configuration;
 - set admin-controlled statuses;
@@ -370,7 +404,7 @@ The keeper does not:
 - replace an auctioneer or alerting system; or
 - upgrade contracts.
 
-## 16. Change and validation requirements
+## 17. Change and validation requirements
 
 A behavior change MUST update this specification in the same change. A change
 that could increase submitted transaction scope, enable a disabled operation,
