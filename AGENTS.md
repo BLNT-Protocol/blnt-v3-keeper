@@ -4,9 +4,10 @@ These instructions apply to the entire repository.
 
 ## Mission
 
-Maintain a conservative, permissionless operational keeper for immutable BLNT
-V3 lending pools. Prefer explicit configuration, simulation before submission,
-strict parsing, bounded retries, and fail-closed behavior.
+Maintain a conservative, permissionless operational keeper for the immutable
+BLNT V3 emitter and explicitly configured lending pools. Prefer explicit
+configuration, simulation before submission, strict parsing, bounded retries,
+and fail-closed behavior.
 
 This repository controls a live mainnet service in some checkouts. Treat every
 runtime or configuration change as financial infrastructure work.
@@ -77,6 +78,8 @@ off-chain code.
 - Bound retries and retry only recognized transient failures.
 - Parse Stellar CLI output strictly; malformed output must not reach a submit
   path.
+- Submit emitter queue cancellation only after the deployed emitter simulates
+  it successfully; treat contract errors `1102` and `1105` as no work.
 - Simulate immediately before every state-changing submission.
 - Submit reconciliation only for a positive deficit.
 - Submit status maintenance only for an actual transition.
